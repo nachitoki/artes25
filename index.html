@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador de Planificación Anual</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .card {
+            transition: transform 0.2s ease-in-out, background-color 0.3s ease-in-out;
+            cursor: pointer;
+            position: relative;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        .card.completed {
+            background-color: #d1fae5; /* Verde pálido para unidades completadas */
+            border: 2px solid #34d399; /* Borde verde */
+        }
+        .modal-content {
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .checkbox-container {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            z-index: 10;
+        }
+        .checkbox-container input {
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="p-6">
+
+    <!-- Encabezado y resumen del plan -->
+    <div class="bg-white rounded-xl shadow-lg p-6 mb-8 max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-2 text-center text-indigo-800">Planificación Anual de Artes Visuales</h1>
+        
+        <!-- Selector de cursos -->
+        <div class="flex flex-col items-center mb-4">
+            <label for="curso-selector" class="text-lg font-semibold text-gray-700 mb-2">Selecciona el curso:</label>
+            <select id="curso-selector" class="block w-full md:w-1/2 p-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="1">1° básico</option>
+                <option value="2">2° básico</option>
+                <option value="3" selected>3° básico</option>
+                <option value="4">4° básico</option>
+            </select>
+        </div>
+
+        <p class="text-gray-700 text-sm italic text-center">Análisis y visualización interactiva de la planificación anual para facilitar la comprensión y la creación de sesiones de clase.</p>
+
+        <!-- Metas anuales (Se actualizará dinámicamente) -->
+        <div id="metas-anuales" class="mt-6 border-t pt-4">
+            <!-- Las metas anuales se insertarán aquí por JavaScript -->
+        </div>
+    </div>
+
+    <!-- Contenedor de las unidades -->
+    <div id="unidades-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
+        <!-- Las tarjetas de las unidades se insertarán aquí por JavaScript -->
+    </div>
+
+    <!-- Modal para ver el detalle de la unidad -->
+    <div id="modal-unidad" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-lg shadow-xl p-8 w-full max-w-3xl modal-content">
+            <div class="flex justify-between items-center border-b pb-4 mb-4">
+                <h3 id="modal-title" class="text-2xl font-bold text-indigo-800"></h3>
+                <button id="close-modal" class="text-gray-500 hover:text-gray-800 text-2xl font-bold">&times;</button>
+            </div>
+            <div id="modal-body" class="text-gray-700 space-y-4">
+                <!-- El contenido de la unidad se insertará aquí por JavaScript -->
+            </div>
+            <div class="mt-6 pt-4 border-t flex justify-end">
+                <button id="crear-sesion-btn" class="bg-indigo-600 text-white font-semibold py-2 px-6 rounded-lg shadow-md hover:bg-indigo-700 transition duration-200">
+                    Generar Sesión de Clase
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal para la sesión de clase -->
+    <div id="modal-sesion" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-lg shadow-xl p-8 w-full max-w-3xl modal-content">
+            <div class="flex justify-between items-center border-b pb-4 mb-4">
+                <h3 class="text-2xl font-bold text-indigo-800">Planificación de Sesión</h3>
+                <button id="close-sesion-modal" class="text-gray-500 hover:text-gray-800 text-2xl font-bold">&times;</button>
+            </div>
+            <div id="sesion-body" class="text-gray-700 space-y-4">
+                <!-- La plantilla de la sesión se insertará aquí por JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Datos extraídos de todos los documentos de planificación
+        const allPlanificacionesData = {
+            '1': {
+                metas: [
+                    "Al final del año los estudiantes conocerán (OA 2) elementos del lenguaje visual como distintos tipos de líneas, colores y texturas.",
+                    "Los estudiantes serán capaces de (OA 1) expresar y crear trabajos de arte a partir de la observación de su entorno.",
+                    "Los estudiantes podrán (OA 3) expresar emociones e ideas a través del uso de materiales y herramientas.",
+                    "Los estudiantes serán capaces de (OA 4) decir verbalmente lo que sienten y piensan de distintas obras de arte.",
+                    "Los estudiantes podrán (OA 5) explicar sus preferencias frente a su trabajo y al de sus pares."
+                ],
+                unidades: [
+                    {
+                        unidad: "Unidad 0",
+                        nombre: "Introducción al arte",
+                        descripcion: "Introducir del año escolar y preparar el portafolio.",
+                        oas: ["OA 3 Expresar emociones e ideas en sus trabajos de arte a partir de la experimentación con: papeles, herramientas para dibujar, pintar; procedimientos de dibujo y pintura.", "OA 5 Explicar sus preferencias frente al trabajo de arte personal y de sus pares."],
+                        aprendizajesProfundos: "El juego en trabajo colaborativo con sus pares y la elaboración y apropiación de una carpeta como portafolio de su proceso de aprendizaje contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.9 y 7.10.",
+                        competencias: "Creatividad, colaboración y carácter.",
+                        clases: "2 de 45 minutos (1 presencial, 1 en la casa).",
+                        aporteMetas: "A través de los OA 3 y 5 y de las actitud a trabajar: 'b) demostrar disposición a expresar artísticamente las propias ideas, ' 'e) demostrar disposición a trabajar en equipo, colaborar con otros y aceptar consejos y críticas,'."
+                    },
+                    {
+                        unidad: "Unidad 1",
+                        nombre: "Animales con textura",
+                        descripcion: "Dibujar un animal usando solo líneas de diferentes tipos para lograr la textura visual.",
+                        oas: ["OA 1 entorno natural: paisaje y animales; entorno artístico: obras de arte del resto del mundo.", "OA 2 línea (gruesa, delgada, recta, ondulada e irregular); textura (visual y táctil)", "OA 3 materiales de papeles, lápices; herramientas para dibujar; procedimientos de dibujo.", "OA 4 Observar y comunicar oralmente sus primeras impresiones de lo que sienten y piensan de obras de arte por variados medios.", "OA 5."],
+                        aprendizajesProfundos: "Aprender a través del juego, de la reproducción y el descubrimiento, para luego dibujar su propia mascota o un animal que le guste, pasando del trabajo guiado a la creación propia, y el uso del lenguaje técnico; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.2, 7.5, 7.6, 7.8, 7.11 y 7,12.",
+                        competencias: "Creatividad, colaboración y comunicación.",
+                        clases: "7 de 45 minutos (4 presencial, 3 en la casa).",
+                        aporteMetas: "A través de los OA antes mencionados y de las actitud a trabajar: 'a) disfrutar de múltiples expresiones artísticas, ' 'c) valorar y cuidar el patrimonio artístico de la humanidad,' 'd) demostrar disposición a desarrollar su creatividad experimentando,' 'e) demostrar disposición a trabajar en equipo, colaborar con otros y aceptar consejos y críticas,' 'g) Respetar el trabajo artístico de otros, valorando la originalidad.'."
+                    },
+                    {
+                        unidad: "Unidad extra",
+                        nombre: "Semana de la educación artística",
+                        descripcion: "Crear un trabajo plástico con materiales de la naturaleza y reciclados, basados en las aves locales y en la obra de Seguismundo Sade, para celebrar la semana del arte.",
+                        oas: ["OA 1: entorno natural: animales.", "OA 2: color puro y textura.", "OA 3: materiales reciclaje, naturales, pegamentos, pinturas; herramientas para pintar, unir y tecnológicas (pincel entre otros); y procedimientos de pintura, dibujo, collage, escultura, técnicas mixtas.", "OA 4: Observar y comunicar oralmente sus primeras impresiones de lo que sienten y piensan de obras de arte por variados medios (Observar 15 obras de arte local).", "OA 5."],
+                        aprendizajesProfundos: "Conocer el trabajo de un artista local premiado internacionalmente y realizar una obra basado y con la ayuda del artista contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.9, 7.10, 7.11 y 7.12.",
+                        competencias: "Creatividad y carácter.",
+                        clases: "4 de 45 minutos y 1 de 1,5 horas (2 presencial de 45 min, 2 en la casa de 45 min, 1 presencial de 1,5 horas).",
+                        aporteMetas: "A través de los OA antes mencionados y de la actitud a trabajar: 'a) disfrutar de múltiples expresiones artísticas, ' 'c) valorar y cuidar el patrimonio artístico de su región,' 'f) respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros.'."
+                    },
+                    {
+                        unidad: "Unidad 2",
+                        nombre: "Colores puros",
+                        descripcion: "Pintar un paisaje de puerto Ibáñez usando solo colores puros, trabajando colaborativamente.",
+                        oas: ["OA 1 entorno natural: paisaje.", "OA 2 color puro", "OA 3 imágenes digitales; herramientas para dibujar, pintar, y tecnológicas (computador, entre otras); procedimientos de dibujo, pintura, dibujo digital y otros", "OA 5."],
+                        aprendizajesProfundos: "Proponer trabajos cortos con objetivos claros y usar variados medios tecnológicos para lograr el conocimiento (como táblets), además del trabajo en equipo, y el uso del lenguaje técnico; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.5, 7.7, 7.8 y 7.11.",
+                        competencias: "Creatividad y colaboración.",
+                        clases: "5 de 45 minutos (2 presencial, 3 en la casa).",
+                        aporteMetas: "A través de los OA antes mencionados y de la actitud a trabajar: 'a) disfrutar de múltiples expresiones artísticas, ' 'c) valorar y cuidar el patrimonio artístico de la humanidad,' 'd) demostrar disposición a desarrollar su creatividad experimentando,' 'e) demostrar disposición a trabajar en equipo, colaborar con otros y aceptar consejos y críticas.'."
+                    },
+                    {
+                        unidad: "Unidad 3",
+                        nombre: "Color mezclado",
+                        descripcion: "Pintar una escena de la vida cotidiana, mezclando colores y basados en la pintura de Fernando Botero.",
+                        oas: ["OA 1 entorno artístico: obras de arte latinoamericano", "OA 2 color (mezclado)", "OA 3 pinturas; herramientas para dibujar, pintar y tecnológicas (pincel) procedimientos de dibujo, pintura, y otros.", "OA 4 Observar y comunicar oralmente sus primeras impresiones de lo que sienten y piensan de obras de arte por variados medios.", "OA 5."],
+                        aprendizajesProfundos: "Comunicar altas expectativas a los estudiantes y que estos adquieran los contenidos mediante el descubrimiento a través de un trabajo guiado para luego expresarse de forma autonoma, y el uso del lenguaje técnico; contribuye al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.3, 7.8 y 7.11.",
+                        competencias: "Creatividad y carácter.",
+                        clases: "4 de 45 minutos (2 presencial, 2 en la casa).",
+                        aporteMetas: "A través de los OA antes mencionados y de las actitud a trabajar: 'a) disfrutar de múltiples expresiones artísticas, ' 'b) demostrar disposición a expresar artísticamente las propias ideas, ' 'd) demostrar disposición a desarrollar su creatividad experimentando,' 'f) respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros.'."
+                    },
+                    {
+                        unidad: "Unidad 4",
+                        nombre: "Fríos y cálidos",
+                        descripcion: "Transmitir sensaciones a través del uso del color y la forma de las imágenes, trabajando de forma grupal e individual.",
+                        oas: ["OA 1 entorno natural: plantas; entorno cultural: familiar; entorno artístico: chileno y del resto del mundo", "OA 2 línea (gruesa, delgada, recta, ondulada e irregular); color (fríos y cálidos); textura (visual y táctil)", "OA 3 materiales de modelado, de reciclaje, naturales, papeles, cartones, pegamentos, lápices, pinturas, textiles; herramientas para dibujar, pintar, cortar, modelar, unir y tecnológicas (pincel, tijera, entre otras); procedimientos de dibujo, pintura, collage, escultura y otros", "OA 4 Observar y comunicar oralmente sus primeras impresiones de lo que sienten y piensan de obras de arte por variados medios", "OA 5"],
+                        aprendizajesProfundos: "Comunicar altas expectativas a los estudiantes y que estos adquieran los contenidos mediante el descubrimiento a través de un trabajo guiado para luego expresarse de forma autonoma, y el uso del lenguaje técnico; contribuye al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.3, 7.8 y 7.11.",
+                        competencias: "Creatividad y colaboración.",
+                        clases: "7 de 45 minutos (4 presencial, 3 en la casa).",
+                        aporteMetas: "A través de los OA antes mencionados y de las actitud a trabajar: 'a) disfrutar de múltiples expresiones artísticas, ' 'b) demostrar disposición a expresar artísticamente las propias ideas, ' 'e) demostrar disposición a trabajar en equipo, colaborar con otros y aceptar consejos y críticas.' 'g) Respetar el trabajo artístico de otros, valorando la originalidad.'."
+                    },
+                    {
+                        unidad: "Unidad 5",
+                        nombre: "Gran unidad interdisciplinaria y de reforzamiento",
+                        descripcion: "Repaso de los OA vistos en el año, a través de creaciones que surjan de los intereses de los estudiantes, centrado en los OAA y trabajado de manera transversal con otras asignaturas.",
+                        oas: ["OA 1", "OA 2", "OA 3", "OA 4", "OA 5"],
+                        aprendizajesProfundos: "Comunicar altas expectativas a los estudiantes, aplicando estrategias motivacionales que ahonden en sus propios intereses y en la expresión de sus sentimientos, buscando, además, el trabajo transversal con otras asignaturas del currículo, en trabajos colaborativos; contribuye al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2 y 7.10.",
+                        competencias: "Creatividad y colaboración.",
+                        clases: "Resto del año.",
+                        aporteMetas: "A través de los OA antes mencionados y de las actitud a trabajar: 'b) demostrar disposición a expresar artísticamente las propias ideas, ' 'd) demostrar disposición a desarrollar su creatividad experimentando,' 'f) respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros,' 'g) Respetar el trabajo artístico de otros, valorando la originalidad.'."
+                    }
+                ]
+            },
+            '2': {
+                metas: [
+                    "Al final del año los estudiantes conocerán (OA 2) elementos del lenguaje visual como distintos tipos de líneas, color y formas.",
+                    "Los estudiantes serán capaces de (OA 1) expresar y crear trabajos de arte a partir de la observación de su entorno.",
+                    "Los estudiantes podrán (OA 3) expresar emociones e ideas a través del uso de materiales y herramientas.",
+                    "Los estudiantes serán capaces de (OA 4) decir verbalmente lo que sienten y piensan de distintas obras de arte.",
+                    "Los estudiantes podrán (OA 5) explicar sus preferencias frente a su trabajo y al de sus pares."
+                ],
+                unidades: [
+                    {
+                        unidad: "Unidad 0",
+                        nombre: "Introducción al arte",
+                        descripcion: "Introducir del año escolar y preparar el portafolio.",
+                        oas: ["OA 3 Expresar emociones e ideas en sus trabajos de arte, a partir de la experimentación con: papeles, lápices, herramientas para dibujar, ", "procedimientos de dibujo.", "OA 5 Explicar sus preferencias frente al trabajo de arte personal y de sus pares, usando elementos del lenguaje visual."],
+                        aprendizajesProfundos: "El juego en trabajo colaborativo con sus pares y la elaboración y apropiación de una carpeta como portafolio de su proceso de aprendizaje contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estandar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.9, 7.10.",
+                        competencias: "Creatividad, colaboración y carácter.",
+                        clases: "2 de 45 minutos (1 presencial, 1 en la casa).",
+                        aporteMetas: "A través de los OA 3 y 5 y de las actitud a trabajar: 'b) demostrar disposición a expresar artísticamente las propias ideas, ' 'e) demostrar disposición a trabajar en equipo, colaborar con otros y aceptar consejos y críticas,', valorando la originalidad."
+                    },
+                    {
+                        unidad: "Unidad 1",
+                        nombre: "Líneas, colores primarios y formas",
+                        descripcion: "Crear trabajos basados en Piet Mondrian cortando y pegando colores primarios y dibujando líneas horizontales, verticales y diagonales, formando cuadrados, rectángulos y triángulos.",
+                        oas: ["OA 1: entorno artístico: obras de arte del resto del mundo", "OA 2: línea (vertical, horizontal), color (primarios) y formas (geométricas).", "OA 3: lápices, papeles, pegamentos; herramientas para dibujar, cortar, unir y tecnológicas (tijera); y procedimientos de dibujo, collage.", "OA 4: Comunicar y explicar sus impresiones de lo que sienten y piensan de obras de arte por variados medios. (Observar 10 de arte universal).", "OA 5."],
+                        aprendizajesProfundos: "Comunicar altas expectativas a los estudiantes, usar el lenguaje técnico, a través de actividades con objetivos claros, verificando el aprendizaje; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estandar 7 del MBE, específicamente en los descriptores 7.1, 7.5, 7.6, 7.8.",
+                        competencias: "Creatividad, carácter y pensamiento crítico.",
+                        clases: "5 de 45 minutos (3 presencial, 2 en la casa).",
+                        aporteMetas: "A través de los OA antes mencionados y de las actitud a trabajar: 'a) disfrutar de múltiples expresiones artísticas, ' 'b) demostrar disposición a expresar artísticamente las propias ideas, ' d) demostrar disposición a desarrollar su creatividad experimentando.,f) respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros."
+                    },
+                    {
+                        unidad: "Unidad extra",
+                        nombre: "Semana de la educación artística",
+                        descripcion: "Crear un trabajo plástico con materiales de la naturaleza y reciclados, basados en las aves locales y en la obra de Seguismundo Sade, para celebrar la semana del arte.",
+                        oas: ["OA 1: entorno: natural (paisajes chilenos), cultural (personas y patrimonio cultural de Chile) y artístico: obras de arte local.", "OA 3: Expresar emociones e ideas en sus trabajos de arte, a partir de la experimentación con materiales reciclaje, naturales, pegamentos, pinturas; herramientas para pintar, unir y tecnológicas (pincel entre otros); y procedimientos de pintura, dibujo, collage, escultura, técnicas mixtas.", "OA 4: Comunicar y explicar sus impresiones de lo que sienten y piensan de obras de S. Sade.", "OA 5."],
+                        aprendizajesProfundos: "Conocer el trabajo de un artista local premiado internacionalmente y realizar una obra basado y con la ayuda del artista contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.9, 7.10, 7.11 y 7.12.",
+                        competencias: "Creatividad y carácter.",
+                        clases: "4 de 45 minutos y 1 de 1.5 horas (2 presencial de 45 min, 2 en la casa de 45 min, 1 presencial de 1.5 horas).",
+                        aporteMetas: "A través de los OA antes mencionados y de las actitud a trabajar: 'a) disfrutar de múltiples expresiones artísticas, ' 'c) valorar y cuidar el patrimonio artístico de su región,' f) respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros."
+                    },
+                    {
+                        unidad: "Unidad 2",
+                        nombre: "Colores primarios y secundarios",
+                        descripcion: "Conocer los colores primarios y secundarios a través del Fauvismo, llevando este estilo a nuestra propia cultura a través de la representación de Arturo Prat.",
+                        oas: ["OA 1: entorno natural: figura humana, entorno cultural: personas y patrimonio cultural de Chile; entorno artístico: del resto del mundo.", "OA 2 color (primarios y secundarios)", "OA 3: papeles, lápices, pinturas; herramientas para dibujar, pintar y tecnológicas (pincel); procedimientos de dibujo, pintura.", "OA 4: Comunicar y explicar sus impresiones de lo que sienten y piensan de obras de arte (10 de arte universal).", "OA 5"],
+                        aprendizajesProfundos: "Comunicar altas expectativas a los estudiantes, usar estratégias motivacionale, y el lenguaje técnico; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estandar 7 del MBE, específicamente en los descriptores 7.1, 7,2 y 7.8.",
+                        competencias: "Creatividad, carácter y pensamiento crítico.",
+                        clases: "5 de 45 minutos (2 presencial, 3 en la casa).",
+                        aporteMetas: "A través de los OA antes mencionados y de las actitud a trabajar: 'a) disfrutar de múltiples expresiones artísticas, ' 'b) demostrar disposición a expresar artísticamente las propias ideas, ' 'c) valorar y cuidar el patrimonio artístico de la humanidad,' d) demostrar disposición a desarrollar su creatividad experimentando.,'g) Respetar el trabajo artístico de otros, valorando la originalidad.'."
+                    },
+                    {
+                        unidad: "Unidad 3",
+                        nombre: "Composiciones con líneas",
+                        descripcion: "Crear composiciones con distintos tipos de líneas, basados en el Op Art y el textil precolombino, expresando los sentimientos que estas les provocan.",
+                        oas: ["OA 1: entornos: natural (figura humana y paisajes chilenos), cultural (personas y patrimonio cultural de Chile) y artístico (chileno, latinoam y del mundo).", "OA 2: línea (vertical, horizontal, diagonal, espiral y quebrada), formas (geométricas).", "OA 3: materiales de modelado, de reciclaje, naturales, papeles, cartones, pegamentos, lápices, pinturas, textiles e imágenes digitales; herramientas para dibujar, pintar, cortar, modelar, unir y tecnológicas (pincel, tijera, mirete, computador, entre otras); procedimientos de dibujo, pintura, collage, escultura, dibujo digital.", "OA 4: Comunicar y explicar sus impresiones de obras de arte chileno, latam y universal).", "OA 5."],
+                        aprendizajesProfundos: "Explorar un mismo conocimiento a través de distintos medios que involucren tanto artistas mundialmente conocidos como a agentes de la localidad; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estandar 7 del MBE, específicamente en los descriptores 7.7.",
+                        competencias: "Creatividad y ciudadanía.",
+                        clases: "8 de 45 minutos (4 presencial, 4 en la casa).",
+                        aporteMetas: "A través de los OA antes mencionados y de las actitud a trabajar: 'a) disfrutar de múltiples expresiones artísticas, ' 'c) valorar y cuidar el patrimonio artístico de la humanidad,' f) respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros."
+                    },
+                    {
+                        unidad: "Unidad 4",
+                        nombre: "Escultura",
+                        descripcion: "Modelar un caballo con greda basados en las esculturas de Botero, cuidando los materiales y la limpieza del espacio, trabajando colaborativamente.",
+                        oas: ["OA 1 Expresar y crear trabajos de arte a partir de la observación del: ,entorno artístico: latinoamericano", "OA 3 materiales de modelado, herramientas para modelar, procedimientos de escultura.", "OA 4 Observar 10 obras latinoamericanas.", "OA 5 Explicar sus preferencias frente al trabajo de arte personal y de sus pares, usando elementos del lenguaje visual."],
+                        aprendizajesProfundos: "El trabajo colaborativo con sus pares para la búsqueda del conocimiento, la producción de un trabajo artístico de gran escala en su propia localidad, que escapa a lo que están acostumbrados, y comunicar con claridad los objetivos del trabajo que se debe hacer en el hogar; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.5 7.9 y 7.10 y 7.12.",
+                        competencias: "Creatividad y colaboración.",
+                        clases: "6 de 45 minutos (3 presencial, 3 en la casa).",
+                        aporteMetas: "A través de los OA antes mencionados y de las actitudes a trabajar: 'a) disfrutar de múltiples expresiones artísticas, ' 'demostrar disposición a trabajar en equipo, colaborar con otros y aceptar consejos y críticas, ' f) respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros."
+                    },
+                    {
+                        unidad: "Unidad 5",
+                        nombre: "Arte digital",
+                        descripcion: "A través del arte de Valenzuela Puelma, valoran el paisaje, personas y patrimonio chileno para hacer un dibujo y pintura digital.",
+                        oas: ["OA 1 Expresar y crear trabajos de arte a partir de la observación del: ,entorno natural: paisajes chilenos ,entorno cultural: personas y patrimonio cultural de Chile ,entorno artístico: chileno.", "OA 2 Experimentar y aplicar elementos de lenguaje visual (incluidos los del nivel anterior) en sus trabajos de arte: línea, color, formas.", "OA 3 Expresar emociones e ideas en sus trabajos de arte, a partir de la experimentación con: materiales imágenes digitales, herramientas tecnológicas (computador) procedimientos de dibujo digital.", "OA 4 y OA 5"],
+                        aprendizajesProfundos: "El trabajo individual, la producción de un trabajo artístico de gran escala en su propia localidad, que escapa a lo que están acostumbrados, y comunicar con claridad los objetivos del trabajo que se debe hacer en el hogar; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.5 7.9 y 7.10 y 7.12.",
+                        competencias: "Creatividad y colaboración.",
+                        clases: "8 de 45 minutos (4 presencial, 4 en la casa).",
+                        aporteMetas: "A través de los OA antes mencionados y de las actitudes a trabajar: 'a) disfrutar de múltiples expresiones artísticas, ' 'demostrar disposición a expresar artísticamente las propias ideas y sentimientos, ' 'valorar y cuidar el patrimonio artístico del país,' f) respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros."
+                    },
+                    {
+                        unidad: "Unidad 6",
+                        nombre: "",
+                        descripcion: "Repaso de los OA vistos en el año, a través de creaciones que surjan de los intereses de los estudiantes, centrado en los OAA y trabajado de manera transversal con otras asignaturas.",
+                        oas: ["OA 1", "OA 2", "OA 3", "OA 4", "OA 5"],
+                        aprendizajesProfundos: "Comunicar altas expectativas a los estudiantes, aplicando estrategias motivacionales que ahonden en sus propios intereses y en la expresión de sus sentimientos, buscando, además, el trabajo transversal con otras asignaturas del currículo, en trabajos colaborativos; contribuye al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2 y 7.10.",
+                        competencias: "Creatividad y colaboración.",
+                        clases: "Resto del año.",
+                        aporteMetas: "A través de los OA antes mencionados y de las actitudes a trabajar: 'b) demostrar disposición a expresar artísticamente las propias ideas, ' d) demostrar disposición a desarrollar su creatividad experimentando.,f) respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros.,'g) Respetar el trabajo artístico de otros, valorando la originalidad.'."
+                    }
+                ]
+            },
+            '3': {
+                metas: [
+                    "Al final del año los estudiantes conocerán (OA 2) Aplicar elementos del lenguaje visual (incluidos los de niveles anteriores) en sus trabajos de arte, con diversos propósitos expresivos y creativos: color (frío, cálido y expresivo), textura (en plano y volumen) y forma (real y recreada).",
+                    "Los estudiantes serán capaces de (OA 1) Crear trabajos de arte con un propósito expresivo personal y basados en la observación del entorno.",
+                    "Los estudiantes podrán (OA 3) crear trabajos de arte a partir de experiencias, intereses y temas del entorno.",
+                    "Los estudiantes serán capaces de (OA 4) decir verbalmente sus observaciones de obras de arte y objetos.",
+                    "Los estudiantes podrán (OA 5) Describir fortalezas y aspectos a mejorar en el trabajo de arte personal y de sus pares."
+                ],
+                unidades: [
+                    {
+                        unidad: "Unidad 0",
+                        nombre: "Introducción al arte",
+                        descripcion: "Introducir del año escolar y preparar el portafolio.",
+                        oas: ["OA 3 Uso de herramientas para dibujar y pintar; y procedimientos de dibujo, pintura.", "OA 5 Describir fortalezas y aspectos a mejorar en el trabajo de arte personal y de sus pares, usando criterios de uso de materiales, procedimientos técnicos y propósito expresivo."],
+                        aprendizajesProfundos: "El juego en trabajo colaborativo con sus pares y la elaboración y apropiación de una carpeta como portafolio de su proceso de aprendizaje contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estandar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.9 y 7.10.",
+                        competencias: "Creatividad, colaboración y carácter.",
+                        clases: "2 de 45 minutos (1 presencial, 1 en la casa).",
+                        aporteMetas: "A través de los OA 3 y 5 y de la actitud a trabajar: 'b) demostrar disposición a expresar artísticamente las propias ideas, ' 'e) demostrar disposición a trabajar en equipo, colaborar con otros y aceptar consejos y críticas,'."
+                    },
+                    {
+                        unidad: "Unidad 1",
+                        nombre: "Formas y texturas",
+                        descripcion: "Crear un trabajo de arte basado en la observación del entorno natural aplicando forma real y textura en volumen, al fabricar en medio relieve la representación de un animal o planta fotografiado por ellos mismos.",
+                        oas: ["OA 1: Entorno natural: animales y plantas", "OA 2: forma real y textura en volumen.", "OA 3: materiales de modelado, reciclaje, cartones", "OA 4: Observan imágenes de elementos de la naturaleza (plantas y animales) de P. Ibáñez.", "OA 5: Describir fortalezas y aspectos a mejorar en el trabajo personal y de sus pares, usando criterios de uso de materiales, procedimientos técnicos y propósito expresivo."],
+                        aprendizajesProfundos: "El juego en trabajo colaborativo con sus pares, demostrar altas espectativas y ajustar la práctica pedagógica al contexto local contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2, y 7.12.",
+                        competencias: "Creatividad, colaboración y carácter.",
+                        clases: "7 de 45 minutos (4 presencial, 3 en la casa).",
+                        aporteMetas: "A través de los OA 3 y 5 y de la actitud a trabajar: 'a) disfrutar de múltiples expresiones artísticas,' 'g) respetar el trabajo artístico de otros, valorando la originalidad.'."
+                    },
+                    {
+                        unidad: "Unidad extra",
+                        nombre: "Semana de la educación artística",
+                        descripcion: "Crear un trabajo plástico con materiales de la naturaleza y reciclados, basados en las aves locales y en la obra de Seguismundo Sade, para celebrar la semana del arte.",
+                        oas: ["OA 1: entorno natural: animales.", "OA 2: textura en volumen y forma real.", "OA 3: experimenta con materiales reciclaje, naturales, pegamentos, pinturas; herramientas para pintar, unir y tecnológicas (pincel entre otros); y procedimientos de pintura, dibujo, collage, escultura, técnicas mixtas.", "OA 4: Describir lo que observa de obras de arte de Seguismundo Sade, usando elementos del lenguaje visual y expresando lo que sienten y piensan.", "OA 5."],
+                        aprendizajesProfundos: "Conocer el trabajo de un artista local premiado internacionalmente y realizar una obra basado y con la ayuda del artista contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.9, 7.10, 7.11 y 7.12.",
+                        competencias: "Creatividad y carácter.",
+                        clases: "4 de 45 minutos y 1 de 1.5 horas (2 presencial de 45 min, 2 en la casa de 45 min, 1 presencial de 1.5 horas).",
+                        aporteMetas: "A través de los OA antes mencionados y de la actitud a trabajar: 'a) disfrutar de múltiples expresiones artísticas,' 'c) valorar y cuidar el patrimonio artístico de su región,' 'f) respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros.'."
+                    },
+                    {
+                        unidad: "Unidad 2",
+                        nombre: "Colores fríos, cálidos y expresivos",
+                        descripcion: "Representar estaciones del año a través del uso de colores cálidos y fríos con témpera.",
+                        oas: ["OA 1: Entorno natural: fenómenos naturales", "OA 2: color: frío, cálido y expresivo.", "OA 3: materiales de pintura; pintar; procedimiento de pintura.", "OA 4: Observan al menos 10 imágenes de pinturas de la naturaleza donde se muestre la diferencia entre los colores fríos y cálidos, especialmente de Guiseppe Arcimboldo.", "OA 5."],
+                        aprendizajesProfundos: "Comunicar altas expectativas y que los estudiantes expresen las sensaciones de frío y cálido pensando divergentemente, ayuda a los Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.9, 7.10 y 7.12.",
+                        competencias: "Creatividad y carácter.",
+                        clases: "8 de 45 minutos (4 presencial, 4 en la casa).",
+                        aporteMetas: "A través de los OA antes mencionados y de las actitudes a trabajar: 'disfrutar de múltiples expresiones artísticas, propias ideas y sentimientos,' 'd) demostrar disposición a desarrollar su creatividad, experimentando, imaginando y pensando divergentemente, ' 'f) respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros.'."
+                    },
+                    {
+                        unidad: "Unidad 3",
+                        nombre: "Seres imaginarios",
+                        descripcion: "Crear un ser imaginario basados en las representaciones actuales de los mitos que han visto en películas.",
+                        oas: ["OA 1: Entorno cultural: seres imaginarios.", "OA 2: Forma real y recreada.", "OA 3: materiales de dibujo y pintura; dibujar y pintar; procedimiento de pintura.", "OA 4: Observan al menos 10 imágenes de pinturas de películas de mitos.", "OA 5: Describir fortalezas y aspectos a mejorar en el trabajo personal y de sus pares, usando criterios de uso de materiales, procedimientos técnicos y propósito expresivo."],
+                        aprendizajesProfundos: "Comunicar altas expectativas y que los estudiantes inventen un ser imaginario para luego plasmarlo en un trabajo visual, ayuda a los Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1 y 7.9.",
+                        competencias: "Creatividad.",
+                        clases: "4 de 45 minutos (2 presencial, 2 en la casa).",
+                        aporteMetas: "A través de los OA ya trabajados y las actitudes a trabajar: 'disfrutar de múltiples expresiones artísticas, ' 'demostrar disposición a expresar artísticamente las propias ideas y sentimientos, '."
+                    },
+                    {
+                        unidad: "Unidad 4",
+                        nombre: "Los mitos",
+                        descripcion: "Fabricar y pintar una escultura con greda de una Ánfora Griega, basados en un mito griego.",
+                        oas: ["OA 1: Entorno natural: fenómenos naturales. Entorno cultural: mitos y dioses.", "OA 2: Forma real.", "OA 3: materiales de modelado y pintura; dibujar, pintar y modelar; procedimiento de pintura, escultura y artesanía.", "OA 4: Observan al menos 10 imágenes de cerámicas griegas.", "OA 5: Describir fortalezas y aspectos a mejorar en el trabajo personal y de sus pares, usando criterios de uso de materiales, procedimientos técnicos y propósito expresivo."],
+                        aprendizajesProfundos: "Comunicar altas expectativas y la comunicación clara de los objetivos y procedimientos, ayuda a los Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1 y 7.5.",
+                        competencias: "Creatividad y ciudadanía.",
+                        clases: "5 de 45 minutos (3 presencial, 2 en la casa).",
+                        aporteMetas: "A través de los OA ya trabajados y las actitudes a trabajar: 'disfrutar de múltiples expresiones artísticas, ' 'D demostrar disposición a expresar artísticamente las propias ideas y sentimientos, ' 'F respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros, respetar el trabajo artístico de otros, valorando la originalidad.'."
+                    },
+                    {
+                        unidad: "Unidad 5",
+                        nombre: "Leyendas chilenas",
+                        descripcion: "Hacer un Stop Motion de un mito o leyenda chilena, trabajando colaborativamente.",
+                        oas: ["OA 1: Entorno natural: fenómenos naturales. Entorno cultural: mitos y tradiciones.", "OA 2: Forma real. Textura en plano y volumen.", "OA 3: materiales de modelado, digitales y pintura; dibujar, pintar, modelar y cámara fotográfica; procedimiento de pintura, escultura y fotografía.", "OA 5: Describir fortalezas y aspectos a mejorar en el trabajo personal y de sus pares, usando criterios de uso de materiales, procedimientos técnicos y propósito expresivo."],
+                        aprendizajesProfundos: "Que investiguen las leyendas chilenas para crear un video stop-motion, usando distintas técnicas, ayuda a los Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.9 y 7.10.",
+                        competencias: "Creatividad y ciudadanía.",
+                        clases: "8 de 45 minutos (4 presencial, 4 en la casa).",
+                        aporteMetas: "A través de los OA ya trabajados y las actitudes a trabajar: 'disfrutar de múltiples expresiones artísticas, ' 'E demostrar disposición a trabajar en equipo, colaborar con otros y aceptar consejos y críticas, ' 'F respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros, respetar el trabajo artístico de otros, valorando la originalidad.'."
+                    },
+                    {
+                        unidad: "Unidad 6",
+                        nombre: "Fauvismo",
+                        descripcion: "Pintar las fiestas patrias basados en el Fauvismo.",
+                        oas: ["OA 1: Entorno cultural: fiestas y tradiciones. Entorno artístico: fauvismo.", "OA 2: Forma real.", "OA 3: materiales de pintura; dibujar y pintar; procedimientos de dibujo y pintura.", "OA 4: Observan al menos 10 imágenes de obras Fauvistas.", "OA 5: Describir fortalezas y aspectos a mejorar en el trabajo personal y de sus pares, usando criterios de uso de materiales, procedimientos técnicos y propósito expresivo."],
+                        aprendizajesProfundos: "Comunicar altas expectativas y que los estudiantes pinten una fiesta nacional basados en un movimiento artístico, ayuda a los Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1 y 7.10.",
+                        competencias: "Creatividad.",
+                        clases: "4 de 45 minutos (2 presencial, 2 en la casa).",
+                        aporteMetas: "A través de los OA ya trabajados y las actitudes a trabajar: 'disfrutar de múltiples expresiones artísticas, ' 'C valorar y cuidar el patrimonio artístico de su comunidad, región, país y de la humanidad, '."
+                    },
+                    {
+                        unidad: "Unidad 7",
+                        nombre: "Emociones con color",
+                        descripcion: "Pintar una emoción usando la cualidad expresiva de los colores y basados en el movimiento artístico Expresionismo.",
+                        oas: ["OA 1: Entorno artístico: expresionismo.", "OA 2: Forma real y recreada. Color expresivo.", "OA 3: materiales de pintura; dibujar y pintar; procedimientos de dibujo y pintura.", "OA 4: Observan al menos 10 imágenes de obras Expresionistas.", "OA 5: Describir fortalezas y aspectos a mejorar en el trabajo personal y de sus pares, usando criterios de uso de materiales, procedimientos técnicos y propósito expresivo."],
+                        aprendizajesProfundos: "Que los estudiantes plasmen sus propias emociones en un trabajo creativo, ayuda a los Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.2 y 7.10.",
+                        competencias: "Creatividad y comunicación.",
+                        clases: "4 de 45 minutos (2 presencial, 2 en la casa).",
+                        aporteMetas: "A través de los OA ya trabajados y las actitudes a trabajar: 'disfrutar de múltiples expresiones artísticas, ' 'demostrar disposición a expresar artísticamente las propias ideas y sentimientos, '."
+                    },
+                    {
+                        unidad: "Unidad 8",
+                        nombre: "Art Nouveau",
+                        descripcion: "Fabricar una máscara con papel maché, basados en el Art Nouveau.",
+                        oas: ["OA 1: Entorno natural: fenómenos naturales (primavera). Entorno artístico: Art Nouveau.", "OA 2: Forma real y recreada. Color expresivo.", "OA 3: materiales de pintura y modelado; dibujar, modelar y pintar; procedimientos de dibujo, pintura y escultura.", "OA 4: Observan al menos 10 imágenes de obras de Art Nouveau.", "OA 5: Describir fortalezas y aspectos a mejorar en el trabajo personal y de sus pares, usando criterios de uso de materiales, procedimientos técnicos y propósito expresivo."],
+                        aprendizajesProfundos: "Que creen una máscara tomando elementos de la naturaleza, trabajando colaborativamente, ayuda a los Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1 y 7.9.",
+                        competencias: "Creatividad y colaboración.",
+                        clases: "9 de 45 minutos (5 presencial, 4 en la casa).",
+                        aporteMetas: "A través de los OA ya trabajados y las actitudes a trabajar: 'disfrutar de múltiples expresiones artísticas, ' 'E demostrar disposición a trabajar en equipo, colaborar con otros y aceptar consejos y críticas, '."
+                    }
+                ]
+            },
+            '4': {
+                metas: [
+                    "Al final del año los estudiantes conocerán (OA 2) elementos del lenguaje visual en sus trabajos de arte, con diversos propósitos expresivos y creativos: líneas de contorno, color (tono y matiz) y forma (figurativa y no figurativa).",
+                    "Los estudiantes serán capaces de (OA 1) Crear trabajos de arte con un propósito expresivo personal y basados en la observación de su entorno.",
+                    "Los estudiantes podrán (OA 3) crear trabajos de arte a partir de experiencias, intereses y temas del entorno.",
+                    "Los estudiantes serán capaces de (OA 4) describir lo que piensan, sienten y sus observaciones de obras de arte y objetos.",
+                    "Los estudiantes podrán (OA 5) Describir fortalezas y aspectos a mejorar en el trabajo de arte personal y de sus pares."
+                ],
+                unidades: [
+                    {
+                        unidad: "Unidad 0",
+                        nombre: "Introducción al arte",
+                        descripcion: "Introducir del año escolar y preparar el portafolio.",
+                        oas: ["OA 3 Crear trabajos de arte a partir de experiencias, intereses y temas del entorno natural, cultural y artístico, demostrando manejo de: papeles, lápices; herramientas para dibujar, pintar; procedimientos de dibujo, pintura", "OA 5 Describir fortalezas y aspectos a mejorar en el trabajo de arte personal y de sus pares, aplicando criterios de uso de materiales, procedimientos técnicos y propósito expresivo."],
+                        aprendizajesProfundos: "El juego en trabajo colaborativo con sus pares y la elaboración y apropiación de una carpeta como portafolio de su proceso de aprendizaje contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.9 y 7.10.",
+                        competencias: "Creatividad, colaboración y carácter.",
+                        clases: "2 de 45 minutos (1 presencial, 1 en la casa).",
+                        aporteMetas: "A través de los OA 3 y 5 y de las actitud a trabajar: 'b) demostrar disposición a expresar artísticamente las propias ideas, ' 'e) demostrar disposición a trabajar en equipo, colaborar con otros y aceptar consejos y críticas,'."
+                    },
+                    {
+                        unidad: "Unidad 1",
+                        nombre: "Ilustrar América del sur",
+                        descripcion: "Pintar un mapa de américa latina, basados en ilustradores chilenos contemporáneos y en la geografía y fauna propia de cada país, usando líneas de contorno y formas figurativas.",
+                        oas: ["OA 1: Entorno natural: naturaleza y paisaje americano.", "OA 2: líneas de contorno, formas figurativas y no figurativas.", "OA 3: cartones, lápices; herramientas para dibujar, pintar, cortar; dibujo y pintura.", "OA 4: Observan al menos 10 imágenes de ilustraciones de mapas de artistas chilenos.", "OA 5."],
+                        aprendizajesProfundos: "El juego y el trabajo colaborativo con sus pares para la búsqueda del conocimiento y la producción de un trabajo artístico e interdisciplinario; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.9 y 7.10.",
+                        competencias: "Creatividad, colaboración, ciudadanía y carácter.",
+                        clases: "5 de 45 minutos (3 presencial, 2 en la casa).",
+                        aporteMetas: "A través de los OA 3 y 5 y de las actitud a trabajar: 'disfrutar de múltiples expresiones artísticas, ' 'demostrar disposición a trabajar en equipo, colaborar con otros y aceptar consejos y críticas, ' 'respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros,'."
+                    },
+                    {
+                        unidad: "Unidad extra",
+                        nombre: "Semana de la educación artística",
+                        descripcion: "Crear un trabajo plástico con materiales de la naturaleza y reciclados, basados en las aves locales y en la obra de Seguismundo Sade, para celebrar la semana del arte.",
+                        oas: ["OA 1: entorno natural: naturaleza.", "OA 2: forma figurativa.", "OA 3: manejo de materiales de reciclaje, naturales, pegamentos, pinturas; herramientas para pintar, unir y tecnológicas (pincel entre otros); y procedimientos de pintura, dibujo, collage, escultura, técnicas mixtas.", "OA 4: Describir sus observaciones de obras de arte de S. Sade, usando elementos del lenguaje visual y expresando lo que sienten y piensan.", "OA 5."],
+                        aprendizajesProfundos: "Conocer el trabajo de un artista local premiado internacionalmente y realizar una obra basado y con la ayuda del artista contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.9, 7.10, 7.11 y 7.12.",
+                        competencias: "Creatividad y carácter.",
+                        clases: "4 de 45 minutos y 1 de 1.5 horas (2 presencial de 45 min, 2 en la casa de 45 min, 1 presencial de 1.5 horas).",
+                        aporteMetas: "A través de los OA antes mencionados y de las actitud a trabajar: 'a) disfrutar de múltiples expresiones artísticas,' 'c) valorar y cuidar el patrimonio artístico de su región,' f) respetar y valorar el trabajo riguroso y el esfuerzo propio y de otros."
+                    },
+                    {
+                        unidad: "Unidad 2",
+                        nombre: "Culturas precolombinas",
+                        descripcion: "Fabricar con papel maché, una escultura de cabeza basados en la cultura Olmeca.",
+                        oas: ["OA 1: Entorno cultural y artístico: Cultura Olmeca y américa latina.", "OA 2: líneas de contorno, formas figurativas.", "OA 3: materiales de modelado, reciclaje, papeles, pegamentos y pinturas; herramientas para pintar, modelar y unir; procedimientos de escultura y pintura.", "OA 4: Observan al menos 10 imágenes de Esculturas de la cultura Olmeca.", "OA 5."],
+                        aprendizajesProfundos: "El trabajo colaborativo con sus pares para la búsqueda del conocimiento y la producción de un trabajo artístico e interdisciplinario, y cominicar con claridad los objetivos del trabajo que se debe hacer en el hogar; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.5 7.9 y 7.10.",
+                        competencias: "Creatividad, colaboración, ciudadanía y carácter.",
+                        clases: "8 de 45 minutos (4 presencial, 4 en la casa).",
+                        aporteMetas: "Tengo dudas sobre como llenar esta parte"
+                    },
+                    {
+                        unidad: "Unidad 3",
+                        nombre: "Esculturas gigantes",
+                        descripcion: "Fabricar un geoglifo marcando los contornos de la figura, basándose en la cultura Nazca, en las dunas de la playa de Puerto Ibáñez, en una salida pedagógica.",
+                        oas: ["OA 1: Entorno cultural y artístico: Cultura Nazca.", "OA 2: líneas de contorno, formas figurativas.", "OA 3: lápices; herramientas para dibujar; procedimiento de escultura.", "OA 4: Observan al menos 10 imágenes de Esculturas de la cultura Olmeca.", "OA 5."],
+                        aprendizajesProfundos: "El trabajo colaborativo con sus pares para la búsqueda del conocimiento, la producción de un trabajo artístico de gran escala en su propia localidad, que escapa a lo que están acostumbrados, y comunicar con claridad los objetivos del trabajo que se debe hacer en el hogar; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.5 7.9 y 7.10 y 7.12.",
+                        competencias: "Creatividad y colaboración.",
+                        clases: "3 de 45 minutos y 1 de 1.5 horas (1 presencial de 45 min, 2 en la casa de 45 min, 1 presencial de 1.5 horas).",
+                        aporteMetas: "Tengo dudas sobre como llenar esta parte"
+                    },
+                    {
+                        unidad: "Unidad 4",
+                        nombre: "Pintura en la piel",
+                        descripcion: "Hacer un tatuaje removible basándose en la Cultura Selk’nam.",
+                        oas: ["OA 1: Entorno cultural y artístico: Cultura Selk’nam.", "OA 2: líneas de contorno, formas figurativas.", "OA 3: colorante; herramientas para dibujar y pintar, pincel; procedimiento de dibujo y pintura.", "OA 4: Observan al menos 10 imágenes de Esculturas de la cultura Selk’nam.", "OA 5."],
+                        aprendizajesProfundos: "El individual a través de la experimentación para la búsqueda del conocimiento, la producción de un trabajo artístico en un soporte propio sobre el que no están acostumbrados a trabajar, y comunicar con claridad los objetivos del trabajo que se debe hacer en el hogar; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.5 7.9 y 7.12.",
+                        competencias: "Creatividad, carácter y pensamiento crítico.",
+                        clases: "4 de 45 minutos (2 presencial, 2 en la casa).",
+                        aporteMetas: "Tengo dudas sobre como llenar esta parte"
+                    },
+                    {
+                        unidad: "Unidad 5",
+                        nombre: "Pinturas gigantes",
+                        descripcion: "Pintar un mural en la escuela basado en el muralismo mexicano.",
+                        oas: ["OA 1: Entorno natural: naturaleza. Entorno artístico: Muralismo Mexicano.", "OA 2: líneas de contorno, formas figurativas y no figurativas, color: tono y matiz.", "OA 3: lápices y pintura; herramientas para dibujar y pintar; procedimiento de pintura.", "OA 4: Observan al menos 10 imágenes de Muralismo Mexicano.", "OA 5."],
+                        aprendizajesProfundos: "El trabajo colaborativo con sus pares para la búsqueda del conocimiento, la producción de un trabajo artístico de gran escala en su propia escuela (un mural en el patio de la escuela), que escapa a lo que están acostumbrados, y comunicar con claridad los objetivos del trabajo que se debe hacer en el hogar; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.5 7.9, 7.10 y 7.12.",
+                        competencias: "Creatividad y colaboración.",
+                        clases: "6 de 45 minutos (3 presencial, 3 en la casa).",
+                        aporteMetas: "Tengo dudas sobre como llenar esta parte"
+                    },
+                    {
+                        unidad: "Unidad 6",
+                        nombre: "Ilustrando un cuento",
+                        descripcion: "Ilustrar un libro (que hayan leído en lenguaje este año) basados en la pintura Naif.",
+                        oas: ["OA 1: Entorno natural: naturaleza. Entorno artístico: Naif.", "OA 2: líneas de contorno, formas figurativas y no figurativas, color: tono y matiz.", "OA 3: lápices y pintura; herramientas para dibujar y pintar; procedimiento de pintura.", "OA 4: Observan al menos 10 imágenes de Muralismo Mexicano.", "OA 5: Describir fortalezas y aspectos a mejorar en el trabajo personal y de sus pares, aplicando criterios de uso de materiales, procedimientos técnicos y propósitos expresivos."],
+                        aprendizajesProfundos: "El trabajo individual para la búsqueda del conocimiento en la producción de un trabajo artístico ilustrativo de un cuento que han visto en la asignatura de lenguaje (interdisciplinario), y comunicar con claridad los objetivos del trabajo que se debe hacer en el hogar; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.5 7.9 y 7.12.",
+                        competencias: "Creatividad y comunicación.",
+                        clases: "6 de 45 minutos (3 presencial, 3 en la casa).",
+                        aporteMetas: "Tengo dudas sobre como llenar esta parte"
+                    },
+                    {
+                        unidad: "Unidad 7",
+                        nombre: "Grabando formas en papel",
+                        descripcion: "Hacer un grabado basado en el Surrealismo de Matta, usando Goma Eva para la matriz.",
+                        oas: ["OA 1: Entorno artístico: Surrealismo en Chile (Matta).", "OA 2: formas figurativas y no figurativas.", "OA 3: cartones, pegamento y Goma Eva; herramientas para cortar unir y dibujar; procedimientos de grabado y técnica mixta.", "OA 4: Observan al menos 10 imágenes de Surrealismo de Matta.", "OA 5: Describir fortalezas y aspectos a mejorar en el trabajo personal y de sus pares, aplicando criterios de uso de materiales, procedimientos técnicos y propósitos expresivos."],
+                        aprendizajesProfundos: "El individual a través de la experimentación para la búsqueda del conocimiento en un grabado surrealista, y comunicar con claridad los objetivos del trabajo que se debe hacer en el hogar; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.5 7.9 y 7.12.",
+                        competencias: "Creatividad y pensamiento crítico.",
+                        clases: "6 de 45 minutos (3 presencial, 3 en la casa).",
+                        aporteMetas: "Tengo dudas sobre como llenar esta parte"
+                    },
+                    {
+                        unidad: "Unidad 8",
+                        nombre: "Pintando sueños",
+                        descripcion: "Pintar con lápices de palo un dibujo Surrealista basados en sus sueños.",
+                        oas: ["OA 1: Entorno artístico: Surrealismo en Chile (Matta).", "OA 2: formas figurativas y no figurativas.", "OA 3: cartones, pegamento y Goma Eva; herramientas para cortar unir y dibujar; procedimientos de grabado y técnica mixta.", "OA 4: Observan al menos 10 imágenes de Surrealismo de Matta.", "OA 5."],
+                        aprendizajesProfundos: "El individual a través de la introspección personal para la búsqueda del conocimiento en la producción de un trabajo basado en sus sueños, y comunicar con claridad los objetivos del trabajo que se debe hacer en el hogar; contribuyen al desarrollo de Aprendizajes Profundos relacionados al Estándar 7 del MBE, específicamente en los descriptores 7.1, 7.2, 7.3, 7.5 7.9 y 7.12.",
+                        competencias: "Creatividad, comunicación y carácter.",
+                        clases: "6 de 45 minutos (3 presencial, 3 en la casa).",
+                        aporteMetas: "Tengo dudas sobre como llenar esta parte"
+                    }
+                ]
+            }
+        };
+
+        // Referencias a los elementos del DOM
+        const unidadesContainer = document.getElementById('unidades-container');
+        const modalUnidad = document.getElementById('modal-unidad');
+        const modalTitle = document.getElementById('modal-title');
+        const modalBody = document.getElementById('modal-body');
+        const closeModalBtn = document.getElementById('close-modal');
+        const crearSesionBtn = document.getElementById('crear-sesion-btn');
+        const modalSesion = document.getElementById('modal-sesion');
+        const sesionBody = document.getElementById('sesion-body');
+        const closeSesionModalBtn = document.getElementById('close-sesion-modal');
+        const cursoSelector = document.getElementById('curso-selector');
+        const metasAnualesContainer = document.getElementById('metas-anuales');
+
+        let unidadSeleccionada = null;
+
+        // Función para guardar el estado de las unidades completadas
+        function guardarEstadoUnidades(curso) {
+            const estado = {};
+            document.querySelectorAll('.card').forEach(card => {
+                const unidadId = card.dataset.unidadId;
+                const checkbox = card.querySelector('input[type="checkbox"]');
+                estado[unidadId] = checkbox.checked;
+            });
+            localStorage.setItem(`planificacion-completada-${curso}`, JSON.stringify(estado));
+        }
+
+        // Función para cargar el estado de las unidades completadas
+        function cargarEstadoUnidades(curso) {
+            const estadoGuardado = localStorage.getItem(`planificacion-completada-${curso}`);
+            return estadoGuardado ? JSON.parse(estadoGuardado) : {};
+        }
+
+        // Función para crear las tarjetas de las unidades
+        function crearTarjetasUnidades(curso) {
+            const planificacion = allPlanificacionesData[curso];
+            if (!planificacion) return;
+
+            unidadesContainer.innerHTML = '';
+            const estadoUnidades = cargarEstadoUnidades(curso);
+
+            planificacion.unidades.forEach((unidad, index) => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl shadow-md p-6 card transform';
+                card.dataset.unidadId = `${unidad.unidad}-${index}`;
+
+                const isCompleted = estadoUnidades[card.dataset.unidadId];
+                if (isCompleted) {
+                    card.classList.add('completed');
+                }
+
+                card.innerHTML = `
+                    <div class="checkbox-container">
+                        <input type="checkbox" class="w-5 h-5 text-green-600 bg-gray-100 border-gray-300 rounded focus:ring-green-500" ${isCompleted ? 'checked' : ''}>
+                    </div>
+                    <h4 class="text-xl font-bold mb-2 text-indigo-600">${unidad.unidad}: ${unidad.nombre}</h4>
+                    <p class="text-sm text-gray-500 mb-4">${unidad.descripcion.substring(0, 100)}...</p>
+                    <p class="text-sm text-gray-700">Clases: <span class="font-semibold">${unidad.clases}</span></p>
+                    <div class="mt-4 text-center">
+                        <button class="bg-indigo-500 text-white font-medium py-1 px-4 rounded-full text-sm hover:bg-indigo-600">Ver detalles</button>
+                    </div>
+                `;
+
+                // Event listener para el checkbox
+                const checkbox = card.querySelector('input[type="checkbox"]');
+                checkbox.addEventListener('change', (e) => {
+                    e.stopPropagation(); // Evitar que el clic en el checkbox active el modal
+                    if (checkbox.checked) {
+                        card.classList.add('completed');
+                    } else {
+                        card.classList.remove('completed');
+                    }
+                    guardarEstadoUnidades(curso);
+                });
+
+                // Event listener para el clic en la tarjeta (para abrir el modal)
+                card.addEventListener('click', () => mostrarModalUnidad(unidad, curso));
+                unidadesContainer.appendChild(card);
+            });
+        }
+
+        // Función para actualizar las metas anuales
+        function actualizarMetasAnuales(curso) {
+            const planificacion = allPlanificacionesData[curso];
+            if (!planificacion) return;
+            metasAnualesContainer.innerHTML = `
+                <h2 class="text-2xl font-semibold mb-2 text-indigo-700">Metas Anuales</h2>
+                <ul class="list-disc list-inside text-gray-700 space-y-1">
+                    ${planificacion.metas.map(meta => `<li>${meta}</li>`).join('')}
+                </ul>
+            `;
+        }
+
+        // Función para mostrar el modal con el detalle de la unidad
+        function mostrarModalUnidad(unidad, curso) {
+            unidadSeleccionada = unidad;
+            modalTitle.textContent = `${unidad.unidad}: ${unidad.nombre}`;
+            modalBody.innerHTML = `
+                <div>
+                    <h4 class="text-xl font-semibold text-indigo-700">Descripción</h4>
+                    <p>${unidad.descripcion}</p>
+                </div>
+                <div>
+                    <h4 class="text-xl font-semibold text-indigo-700 mt-4">Objetivos de Aprendizaje (OA)</h4>
+                    <ul class="list-disc list-inside">
+                        ${unidad.oas.map(oa => `<li>${oa}</li>`).join('')}
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-xl font-semibold text-indigo-700 mt-4">Aprendizajes Profundos</h4>
+                    <p>${unidad.aprendizajesProfundos}</p>
+                </div>
+                <div>
+                    <h4 class="text-xl font-semibold text-indigo-700 mt-4">Competencias Globales</h4>
+                    <p>${unidad.competencias}</p>
+                </div>
+                <div>
+                    <h4 class="text-xl font-semibold text-indigo-700 mt-4">Clases Necesarias</h4>
+                    <p>${unidad.clases}</p>
+                </div>
+                <div>
+                    <h4 class="text-xl font-semibold text-indigo-700 mt-4">Aporte a las Metas Anuales</h4>
+                    <p>${unidad.aporteMetas}</p>
+                </div>
+            `;
+            modalUnidad.classList.remove('hidden');
+        }
+
+        // Función para mostrar el modal de planificación de sesión
+        function mostrarModalSesion() {
+            if (!unidadSeleccionada) return;
+
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+            const timeStr = now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+            const duracionClaseMatch = unidadSeleccionada.clases.match(/(\d+)\s+de\s+(\d+)\s+minutos/);
+            const duracionTotal = duracionClaseMatch ? parseInt(duracionClaseMatch[1], 10) * parseInt(duracionClaseMatch[2], 10) : 45; // Valor por defecto
+            const duracionDesarrollo = duracionTotal > 10 ? duracionTotal - 10 : duracionTotal;
+
+            sesionBody.innerHTML = `
+                <div class="bg-gray-100 p-4 rounded-lg">
+                    <h4 class="text-xl font-bold mb-2">Plantilla para Sesión de Clase</h4>
+                    <p class="text-sm text-gray-600">Fecha de creación: ${dateStr}, ${timeStr}</p>
+                </div>
+                <div class="mt-4">
+                    <h5 class="text-lg font-semibold text-indigo-700">Unidad:</h5>
+                    <p>${unidadSeleccionada.unidad}: ${unidadSeleccionada.nombre}</p>
+                </div>
+                <div class="mt-4">
+                    <h5 class="text-lg font-semibold text-indigo-700">Objetivo de la sesión:</h5>
+                    <p>Escribe aquí el objetivo específico de la sesión.</p>
+                </div>
+                <div class="mt-4">
+                    <h5 class="text-lg font-semibold text-indigo-700">Actividades (Inicio, Desarrollo, Cierre):</h5>
+                    <ul class="list-disc list-inside space-y-2">
+                        <li>
+                            <p class="font-medium">Inicio (5 min):</p>
+                            <p>Escribe aquí las actividades de inicio (ej: saludo, recordatorio de la clase anterior).</p>
+                        </li>
+                        <li>
+                            <p class="font-medium">Desarrollo (${duracionDesarrollo} min):</p>
+                            <p>Escribe aquí las actividades principales de la sesión, extrayendo información de la unidad:</p>
+                            <ul class="list-disc list-inside ml-4 mt-1 text-sm text-gray-600">
+                                <li>**Descripción de la unidad:** ${unidadSeleccionada.descripcion}</li>
+                                <li>**OA clave:** ${unidadSeleccionada.oas[0]}</li>
+                                <li>**Materiales y herramientas:** [Identificar materiales relevantes de los OA]</li>
+                            </ul>
+                        </li>
+                        <li>
+                            <p class="font-medium">Cierre (5 min):</p>
+                            <p>Escribe aquí las actividades de cierre (ej: revisión, preguntas, limpieza).</p>
+                        </li>
+                    </ul>
+                </div>
+                <div class="mt-4">
+                    <h5 class="text-lg font-semibold text-indigo-700">Evaluación:</h5>
+                    <p>Basada en el **OA 5** y los **Aprendizajes Profundos** de la unidad.</p>
+                    <p class="text-sm mt-1 text-gray-600">Criterios de evaluación:</p>
+                    <ul class="list-disc list-inside ml-4 text-sm text-gray-600">
+                        <li>Uso de materiales, procedimientos técnicos.</li>
+                        <li>Propósito expresivo del trabajo.</li>
+                        <li>Criterios específicos basados en los aprendizajes profundos.</li>
+                    </ul>
+                </div>
+            `;
+            modalSesion.classList.remove('hidden');
+            modalUnidad.classList.add('hidden'); // Ocultar el modal de la unidad
+        }
+
+        // Event listeners para los modales
+        closeModalBtn.addEventListener('click', () => {
+            modalUnidad.classList.add('hidden');
+        });
+
+        crearSesionBtn.addEventListener('click', mostrarModalSesion);
+
+        closeSesionModalBtn.addEventListener('click', () => {
+            modalSesion.classList.add('hidden');
+        });
+        
+        // Event listener para el selector de cursos
+        cursoSelector.addEventListener('change', (e) => {
+            const cursoSeleccionado = e.target.value;
+            crearTarjetasUnidades(cursoSeleccionado);
+            actualizarMetasAnuales(cursoSeleccionado);
+        });
+
+        // Cargar las tarjetas y metas del curso por defecto (3° básico) al iniciar la página
+        const cursoInicial = cursoSelector.value;
+        crearTarjetasUnidades(cursoInicial);
+        actualizarMetasAnuales(cursoInicial);
+
+    </script>
+
+</body>
+</html>
